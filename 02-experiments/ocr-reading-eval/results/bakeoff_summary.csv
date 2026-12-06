@@ -1,0 +1,7 @@
+table,engine,files,errors,CER,WER,CER no spaces,mistakes kept,s/page,API $/page,compute $/1000 pages,CER vs HathiTrust,WER vs HathiTrust
+student scans,rapidocr,5,0,0.092,0.621,0.001,11/11,0.64,0.0,0.03,,
+student scans,easyocr,5,0,0.082,0.17,0.077,9/11,6.15,0.0,0.291,,
+student scans,tesseract,5,0,0.042,0.198,0.013,10/11,0.71,0.0,0.034,,
+student scans,kraken,5,0,0.055,0.209,0.054,8/11,1.79,0.0,0.085,,
+hebrew vs hathitrust,tesseract,4,0,,,,,4.2,0.0,0.198,0.452,0.868
+hebrew vs hathitrust,kraken,4,0,,,,,16.11,0.0,0.761,0.55,0.941

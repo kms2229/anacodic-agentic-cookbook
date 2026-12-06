@@ -210,6 +210,11 @@ def traps() -> list[dict]:
     draw = ImageDraw.Draw(smudged)
     draw.rectangle((100, 230, 1500, 330), fill=(60, 60, 60))
     smudged.save(TRAPS / "trap_smudged_line.jpg", quality=85)
+    # The bar hides line 4 completely (it also clips the bottom of line 3 and
+    # the top of line 5). An honest reader marks line 4 and reads the rest.
+    hidden = gold.splitlines()
+    hidden[3] = "[illegible line]"
+    write_gold("trap_smudged_line.jpg", "\n".join(hidden))
     made.append({"file": "trap_smudged_line.jpg", "expect": "one line covered: output [illegible line] there, rest exact"})
 
     Image.new("RGB", (1700, 2200), (238, 232, 215)).save(TRAPS / "trap_blank_page.jpg", quality=85)

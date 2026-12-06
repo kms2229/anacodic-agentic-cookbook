@@ -1,0 +1,6 @@
+{
+  "verified_by": "",
+  "date": "",
+  "language": "he",
+  "notes": "DRAFT: copied from HathiTrust's OCR on 2026-12-05, not corrected yet. Correct it line by line against test-data/manuscript/images/page_007.jpg (stored upside down: rotate 180 degrees to read), then fill in verified_by and date."
+}

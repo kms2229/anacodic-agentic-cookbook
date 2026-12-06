@@ -1,0 +1,5 @@
+Q1. Explain the difference between bagging and boosting.
+Answer: Bagging trains many models in parallel on bootstrap samples
+and averages them, which reduces variance. Boosting trains models
+[illegible line]
+previous ones, which reduces bias. Random forest is an example of bagging.

@@ -28,11 +28,11 @@ The existing code from both repos is already here (`ocr_lib/`, see
 | # | Notebook | Question | Status |
 |---|---|---|---|
 | 00 | `00_test_data` | what we test on | runs |
-| 01 | `01_gold_and_metrics` | how wrong is a reader (CER/WER) | runs; Hebrew gold TODO |
+| 01 | `01_gold_and_metrics` | how wrong is a reader (CER/WER) | runs; gold for all 16 English files, `ocr_lib/gold.py` scores every file; 4 Hebrew drafts wait for a Hebrew reader |
 | 02 | `02_route_the_input` | which reader for which file | runs |
 | 03 | `03_image_prep` | do rotation / resolution help | images run; measuring TODO |
-| 04 | `04_engine_bakeoff` | which engine wins | TODO (install engines) |
-| 05 | `05_hallucination_trap` | does vision invent or correct | check runs; model run TODO (key) |
+| 04 | `04_engine_bakeoff` | which engine wins | runs (RapidOCR, EasyOCR, Tesseract, Kraken); Hebrew winner waits for gold |
+| 05 | `05_hallucination_trap` | does vision invent or correct | checks and harness run offline; paid run off until go-ahead |
 | 06 | `06_withhold_illegible` | mark unreadable lines | Hebrew runs; English TODO |
 | 07 | `07_two_reader_consensus` | trust when two readers agree | mechanics run; real engines TODO |
 | 08 | `08_end_to_end` | one scoreboard | baseline runs with stub readers |
@@ -57,17 +57,44 @@ submissions are protected (FERPA).
 
 ## Open work, in order
 
-1. **Gold**: 3 verified Hebrew pages (notebook 01) and 5–10 real handwritten sheets (notebook 00).
-2. **Bake-off**: install engines and fill notebook 04.
-3. **Trap**: run notebook 05 with a vision key; decide whether `VERBATIM_PROMPT` replaces the production prompt.
+1. **Gold**: a Hebrew reader corrects and signs the drafts in `gold/manuscript/` (page_006, 007, 011 first; notebook 01), and 5–10 real handwritten sheets (notebook 00).
+2. **Bake-off**: English done (notebook 04). Hebrew needs the verified pages, then notebook 04 Step 26.
+3. **Trap**: notebook 05 is built and tested offline. It needs the go-ahead (`RUN_PAID = True`) and a decision on the model: terrier-ta runs these prompts on Claude, the reader here calls OpenAI.
 4. **English withholding** for terrier-ta (notebook 06, Step 6).
-5. **Scoreboard** (notebook 08), then port winners back (see SOURCES.md).
+5. **Scoreboard** (notebook 08): score with `gold.score` from notebook 01 so every notebook scores the same way, then port winners back (see SOURCES.md).
 
 ## Results
 
-Baseline (notebook 08, stub readers, no engines installed):
+### Engine bake-off (notebook 04, 2026-12-06)
+
+Student scans: the 3 printed answer scans and the 2 script-font answers, pooled CER against exact gold. Raw images, one Apple M2 laptop CPU, no GPU. All four engines are free; compute cost assumes $0.17/hour (roughly a 4-vCPU cloud VM on demand). No engine crashed on any file. "Spaces ignored" is pooled the same way as CER, with every space removed from both sides.
+
+| Engine | CER | WER | CER, spaces ignored | Planted mistakes kept | s/page | Compute $ per 1,000 pages |
+|---|---|---|---|---|---|---|
+| **Tesseract 5** (`eng`, tessdata_best) | **0.042** | 0.198 | 0.013 | 10/11 | 0.71 | 0.034 |
+| Kraken 7 (`en_best`) | 0.055 | 0.209 | 0.054 | 8/11 | 1.79 | 0.085 |
+| EasyOCR (`en`) | 0.082 | 0.170 | 0.077 | 9/11 | 6.15 | 0.291 |
+| RapidOCR (terrier-ta's current engine) | 0.092 | 0.621 | 0.001 | 11/11 | 0.64 | 0.030 |
+
+- **Winner for student scans: Tesseract.** Lowest CER, under a second per page, and exact on the prose and code scans. Its one lost mistake is a misread, not a correction: `15 / 4 = 3.5` came out as `15/4=35` on a script-font answer.
+- RapidOCR reads almost every character right (0.001 with spaces ignored) and keeps all 11 mistakes, but runs words together (`trainsmany modelsinparallel`). Its errors and Tesseract's do not overlap, so the pair suits notebook 07's two-reader check: they disagree on the `3.5` line, which would send it to a human.
+- No engine turned a student's mistake into a right answer. Every lost mistake was a misread: EasyOCR and Kraken lost `best = 0` on the code scan, and EasyOCR also reads `>` as `7` and drops code indentation.
+- Traps: no engine wrote anything on the blank page. Tesseract handles blur best (CER 0.24, others 0.81–1.00); RapidOCR handles low resolution (0.37) and upside-down (0.61) best. No engine writes `[illegible line]` on the smudge (all 0.43–0.49), so withholding has to come from notebook 06.
+
+Hebrew: 4 pages, rotated upright, compared with HathiTrust's text (not gold).
+
+| Engine | CER vs HathiTrust | s/page | Closer to HathiTrust on |
+|---|---|---|---|
+| Tesseract 5 (`heb`) | 0.452 | 4.20 | pages 007, 011, 013 |
+| Kraken 7 + BiblIA | 0.550 | 16.11 | page 006 |
+
+- **No Hebrew winner yet.** HathiTrust's text is itself wrong on lines where Kraken reads the page correctly (notebook 04, Step 24), so being close to HathiTrust is not the same as being right. This needs the verified pages.
+- At one third of the resolution, Tesseract reads nothing on page 006, while Kraken's reading stays close to its own full-resolution one (CER 0.14 between them).
+- EasyOCR and RapidOCR ship no Hebrew model.
+
+### Baseline (notebook 08, stub readers, no engines installed)
 
 - Born-digital files (.txt, .py, .docx, digital PDF) read exactly: CER 0.00.
 - Every scan and photo reads as empty (CER 1.00): no OCR engine is plugged in yet. This is the gap notebook 04 fills.
-- `typed_04.ipynb` scores CER 0.34 only because terrier-ta's notebook parser adds `[Cell N — code]` labels the gold text does not have. Decide whether the gold should include them; it is not a reading error.
+- `typed_04.ipynb` scores CER 0.34 only because terrier-ta's notebook parser adds `[Cell N — code]` labels the gold text does not have. Decided in notebook 01: the gold stays what the student wrote, and `gold.score` drops those label lines before scoring, so the file reads 0.00 there. Notebook 08 still scores with its own code and shows 0.34 until it switches to `gold.score`.
 - On the Hebrew pages, `classify_route` returns `regular` for all 10, by design when there is no engine opinion (see the comment in `ocr_lib/route_and_grade.py`). Median line length mostly separates prose (26–67) from table/diagram pages (1–5), with page 020 in between at 13, so it is not acted on alone.

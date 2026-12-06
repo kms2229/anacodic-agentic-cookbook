@@ -48,7 +48,29 @@ def image_to_jpeg_b64(image) -> str:
 
 
 def openai_reader(image, prompt: str = PAGE_TRANSCRIBE_PROMPT, model: str | None = None) -> str:
-    """One OpenAI vision call at temperature 0. Needs OPENAI_API_KEY in the environment."""
+    """One OpenAI vision call at temperature 0. Needs OPENAI_API_KEY in the environment.
+
+    Raises if the model returns no transcription (a refusal or an empty reply).
+    """
+    out = openai_transcribe(image, prompt, model)
+    if out["text"] is None:
+        raise RuntimeError(f"no transcription: finish_reason={out['finish_reason']!r}, "
+                           f"refusal={out['refusal']!r}")
+    return out["text"]
+
+
+def openai_transcribe(image, prompt: str = PAGE_TRANSCRIBE_PROMPT, model: str | None = None) -> dict:
+    """Same call as `openai_reader`, plus what it cost in tokens.
+
+    Returns {"text", "model", "finish_reason", "refusal", "prompt_tokens",
+    "completion_tokens"} so a notebook can pass the usage to nbio's spend meter
+    and stop before a run gets expensive.
+
+    "text" is None when the model gave no transcription (a refusal, or a reply
+    with no content). It is never turned into "": an empty string is the right
+    answer for a blank page, so a refusal must not pass as one. The usage is
+    returned either way, because a refused call is still billed.
+    """
     import httpx
 
     key = os.environ.get("OPENAI_API_KEY", "")
@@ -73,4 +95,16 @@ def openai_reader(image, prompt: str = PAGE_TRANSCRIBE_PROMPT, model: str | None
         timeout=120,
     )
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"].strip()
+    data = response.json()
+    choice = data["choices"][0]
+    message = choice.get("message") or {}
+    content, refusal = message.get("content"), message.get("refusal")
+    usage = data.get("usage") or {}
+    return {
+        "text": None if content is None or refusal else content.strip(),
+        "model": data.get("model") or model,
+        "finish_reason": choice.get("finish_reason"),
+        "refusal": refusal,
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+        "completion_tokens": int(usage.get("completion_tokens") or 0),
+    }
